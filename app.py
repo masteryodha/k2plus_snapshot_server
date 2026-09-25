@@ -29,6 +29,8 @@ def snapshot_loop():
         time.sleep(3)
 
         missed_frames = 0
+        last_size = None
+        same_size_frames = 0
         while True:
             try:
                 page.locator("#remoteVideos").screenshot(path=TEMP_PATH)
@@ -36,6 +38,8 @@ def snapshot_loop():
 
                 if size < MIN_VALID_SIZE:
                     missed_frames += 1
+                    last_size = None
+                    same_size_frames = 0
                     print_ts(f"Frame manquée (image trop petite). Consécutives: {missed_frames}", flush=True)
                     if missed_frames >= 5:
                         print_ts("Trop de frames manquées, rafraîchissement de la page...", flush=True)
@@ -44,11 +48,26 @@ def snapshot_loop():
                         missed_frames = 0
                 else:
                     missed_frames = 0
-                    os.replace(TEMP_PATH, SNAPSHOT_PATH)
-                    print_ts(f"Snapshot mis à jour ({size/1024:.1f} KB)", flush=True)
+                    if size == last_size:
+                        same_size_frames += 1
+                    else:
+                        same_size_frames = 1
+                    last_size = size
+
+                    if same_size_frames >= 5:
+                        print_ts("5 images consécutives de même taille, rafraîchissement de la page...", flush=True)
+                        page.reload()
+                        time.sleep(3)
+                        last_size = None
+                        same_size_frames = 0
+                    else:
+                        os.replace(TEMP_PATH, SNAPSHOT_PATH)
+                        print_ts(f"Snapshot mis à jour ({size/1024:.1f} KB)", flush=True)
 
             except Exception as e:
                 missed_frames += 1
+                last_size = None
+                same_size_frames = 0
                 print_ts("Erreur snapshot :", e, flush=True)
                 if missed_frames >= 5:
                     print_ts("Trop d'erreurs de snapshot, rafraîchissement de la page...", flush=True)
